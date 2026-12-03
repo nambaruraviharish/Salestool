@@ -40,7 +40,12 @@ async function ask(input,cb){var g=getCfg(),m=typeof input==="string"?[{role:"us
  var s=window.claude?await window.claude.use("sample"):null;
  if(!s)throw{code:"no_key",message:"No AI account linked yet. Open the Settings tab and add your API key."};
  return await s(input,{cache:false,onText:function(o){cb(o.text)}})}
-function settings(){$("resCard").classList.add("hide");msgs=[];var c=$("tool"),g=getCfg();
+function claudeSettings(){var c=$("tool");
+ c.innerHTML='<h2>Settings</h2><p>This page is running inside claude.ai, so every tool uses your own Claude account automatically. No API key is needed.</p><div class="row"><button class="btn" id="s_t">Test connection</button></div><div class="note" id="s_x">Press Test connection to check that Claude is available for this page.</div><p class="note">Keys for the Anthropic API, OpenAI or Gemini cannot be used on this page, because claude.ai pages are not allowed to contact other services. To use those keys, host the three-file version (index.html, style.css, app.js) on your own site, where this tab shows the key form.</p>';
+ $("s_t").onclick=async function(){$("s_x").textContent="Testing\u2026";
+  try{var r=await ask("Reply with the single word OK.",function(){});$("s_x").textContent="Connected. Claude replied: "+r.text.slice(0,40)}
+  catch(e){$("s_x").textContent=e&&e.code==="not_granted"?"Permission was declined. Reload the page and allow it.":"Test failed: "+((e&&e.message)||"unknown error")}}}
+function settings(){$("resCard").classList.add("hide");msgs=[];if(window.claude){claudeSettings();return}var c=$("tool"),g=getCfg();
  c.innerHTML='<h2>Settings</h2><p>Link your own AI account. Your key is kept in this browser and sent only to the provider you choose. Never share a page or screen where it is visible.</p><label for="s_p">AI provider</label><select id="s_p"></select><label for="s_k">API key</label><input id="s_k" type="password" autocomplete="off" placeholder="Paste your API key"><label for="s_m">Model (optional)</label><input id="s_m"><label style="display:flex;gap:8px;align-items:center;font-weight:400"><input id="s_r" type="checkbox" style="width:auto"> Remember on this device</label><div class="row"><button class="btn" id="s_s">Save</button><button class="btn ghost" id="s_t">Test connection</button><button class="btn ghost" id="s_c">Remove key</button></div><div class="note" id="s_x"></div>';
  var sel=$("s_p");Object.keys(PV).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=PV[k].n;sel.appendChild(o)});
  sel.value=g.provider||"anthropic";$("s_k").value=g.key||"";$("s_m").value=g.model||"";$("s_m").placeholder=PV[sel.value].m;
