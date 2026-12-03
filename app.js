@@ -17,15 +17,43 @@ var T=[
  p:function(v){return v.name+" went quiet after "+v.step+". List the likely reasons, then write a short, non-pushy follow-up that reopens the door."}}
 ];
 var cur=0,msgs=[],busy=false,$=function(i){return document.getElementById(i)};
-function nav(){var h=$("nav");h.textContent="";T.forEach(function(x,i){var b=document.createElement("button");b.textContent=(i+1)+". "+x.n;b.className=i===cur?"on":"";b.onclick=function(){cur=i;nav();form()};h.appendChild(b)})}
-function form(){var x=T[cur],c=$("tool");c.textContent="";var h=document.createElement("h2");h.textContent=x.t;c.appendChild(h);var p=document.createElement("p");p.textContent=x.d;c.appendChild(p);
+function nav(){var h=$("nav");h.textContent="";T.forEach(function(x,i){var b=document.createElement("button");b.textContent=(i+1)+". "+x.n;b.className=i===cur?"on":"";b.onclick=function(){cur=i;nav();form()};h.appendChild(b)});var s=document.createElement("button");s.textContent="⚙ Settings";s.className=cur===-1?"on":"";s.onclick=function(){cur=-1;nav();form()};h.appendChild(s)}
+function form(){if(cur===-1){settings();return}var x=T[cur],c=$("tool");c.textContent="";var h=document.createElement("h2");h.textContent=x.t;c.appendChild(h);var p=document.createElement("p");p.textContent=x.d;c.appendChild(p);
  x.f.forEach(function(f){var l=document.createElement("label");l.textContent=f[1];l.htmlFor="f_"+f[0];c.appendChild(l);var e=document.createElement(f[3]?"textarea":"input");e.id="f_"+f[0];e.placeholder=f[2];if(f[3])e.style.minHeight="160px";c.appendChild(e)});
  var r=document.createElement("div");r.className="row";var b=document.createElement("button");b.className="btn";b.id="run";b.textContent=x.chat?"Start rehearsal":"Run";b.onclick=run;r.appendChild(b);c.appendChild(r);
  $("resCard").classList.add("hide");msgs=[]}
 function vals(){var v={};T[cur].f.forEach(function(f){v[f[0]]=$("f_"+f[0]).value.trim()});return v}
 function ctx(){var o=$("offer").value.trim();try{localStorage.setItem("spl_offer",o)}catch(e){}return o?"\n\nContext about me and what I sell: "+o:""}
-function err(e){var m=e&&e.code==="not_granted"?"Permission to use Claude was declined. Reload and allow it to continue.":e&&e.code==="rate_limited"?"Too many requests. Wait a moment and try again.":"Something went wrong"+(e&&e.message?": "+e.message:".");$("out").textContent=m}
-async function ask(input,cb){var s=window.claude?await window.claude.use("sample"):null;if(!s)throw{message:"Claude is not available in this view."};return await s(input,{cache:false,onText:function(o){cb(o.text)}})}
+function err(e){var m=e&&e.code==="no_key"?e.message:e&&e.code==="not_granted"?"Permission to use Claude was declined. Reload and allow it to continue.":e&&e.code==="rate_limited"?"Too many requests. Wait a moment and try again.":"Something went wrong"+(e&&e.message?": "+e.message:".");$("out").textContent=m}
+var PV={anthropic:{n:"Anthropic (Claude)",m:"claude-sonnet-5-5"},openai:{n:"OpenAI",m:"gpt-4o"},gemini:{n:"Google Gemini",m:"gemini-2.0-flash"}};
+function getCfg(){var r=null;try{r=sessionStorage.getItem("spl_cfg")||localStorage.getItem("spl_cfg")}catch(e){}try{return r?JSON.parse(r):{}}catch(e){return{}}}
+function saveCfg(c,rem){try{localStorage.removeItem("spl_cfg");sessionStorage.removeItem("spl_cfg");if(c.key)(rem?localStorage:sessionStorage).setItem("spl_cfg",JSON.stringify(c))}catch(e){}}
+async function api(g,m){var p=g.provider||"anthropic",mod=g.model||PV[p].m,u,h={"Content-Type":"application/json"},b,r,d;
+ if(p==="anthropic"){u="https://api.anthropic.com/v1/messages";h["x-api-key"]=g.key;h["anthropic-version"]="2023-06-01";h["anthropic-dangerous-direct-browser-access"]="true";b={model:mod,max_tokens:2500,messages:m}}
+ else if(p==="openai"){u="https://api.openai.com/v1/chat/completions";h.Authorization="Bearer "+g.key;b={model:mod,messages:m}}
+ else{u="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(mod)+":generateContent";h["x-goog-api-key"]=g.key;b={contents:m.map(function(x){return{role:x.role==="user"?"user":"model",parts:[{text:x.content}]}})}}
+ r=await fetch(u,{method:"POST",headers:h,body:JSON.stringify(b)});d=await r.json().catch(function(){return{}});
+ if(!r.ok)throw{message:(d.error&&(d.error.message||JSON.stringify(d.error)))||("HTTP "+r.status)};
+ return p==="anthropic"?d.content.map(function(x){return x.text||""}).join(""):p==="openai"?d.choices[0].message.content:d.candidates[0].content.parts.map(function(x){return x.text||""}).join("")}
+async function ask(input,cb){var g=getCfg(),m=typeof input==="string"?[{role:"user",content:input}]:input;
+ if(g.key){var t=await api(g,m);cb(t);return{text:t}}
+ var s=window.claude?await window.claude.use("sample"):null;
+ if(!s)throw{code:"no_key",message:"No AI account linked yet. Open the Settings tab and add your API key."};
+ return await s(input,{cache:false,onText:function(o){cb(o.text)}})}
+function settings(){$("resCard").classList.add("hide");msgs=[];var c=$("tool"),g=getCfg();
+ c.innerHTML='<h2>Settings</h2><p>Link your own AI account. Your key is kept in this browser and sent only to the provider you choose. Never share a page or screen where it is visible.</p><label for="s_p">AI provider</label><select id="s_p"></select><label for="s_k">API key</label><input id="s_k" type="password" autocomplete="off" placeholder="Paste your API key"><label for="s_m">Model (optional)</label><input id="s_m"><label style="display:flex;gap:8px;align-items:center;font-weight:400"><input id="s_r" type="checkbox" style="width:auto"> Remember on this device</label><div class="row"><button class="btn" id="s_s">Save</button><button class="btn ghost" id="s_t">Test connection</button><button class="btn ghost" id="s_c">Remove key</button></div><div class="note" id="s_x"></div>';
+ var sel=$("s_p");Object.keys(PV).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=PV[k].n;sel.appendChild(o)});
+ sel.value=g.provider||"anthropic";$("s_k").value=g.key||"";$("s_m").value=g.model||"";$("s_m").placeholder=PV[sel.value].m;
+ try{$("s_r").checked=!!localStorage.getItem("spl_cfg")}catch(e){}
+ function stat(t){$("s_x").textContent=t}
+ stat(g.key?"A key is saved for "+PV[g.provider||"anthropic"].n+".":window.claude?"No key saved. Inside claude.ai the tools use your Claude account automatically.":"No key saved yet.");
+ sel.onchange=function(){$("s_m").placeholder=PV[sel.value].m;$("s_m").value=""};
+ function save(){var k=$("s_k").value.trim();saveCfg({provider:sel.value,key:k,model:$("s_m").value.trim()},$("s_r").checked);return k}
+ $("s_s").onclick=function(){stat(save()?"Saved.":"Enter an API key first.")};
+ $("s_c").onclick=function(){saveCfg({},false);$("s_k").value="";stat("Key removed.")};
+ $("s_t").onclick=async function(){if(!save()){stat("Enter an API key first.");return}stat("Testing\u2026");
+  try{var r=await ask("Reply with the single word OK.",function(){});stat("Connected. The provider replied: "+r.text.slice(0,40))}
+  catch(e){stat("Test failed: "+((e&&e.message)||"unknown error")+". Check the key, model name and your network.")}}}
 async function run(){var x=T[cur],v=vals();for(var i=0;i<x.f.length;i++){if(!v[x.f[i][0]]&&!(x.f[i][1].indexOf("optional")>-1)){$("f_"+x.f[i][0]).focus();return}}
  var prompt=x.p(v)+ctx();$("resCard").classList.remove("hide");$("chat").classList.add("hide");$("chatIn").classList.add("hide");$("resActions").textContent="";var out=$("out");out.textContent="Thinking\u2026";$("run").disabled=true;
  try{if(x.chat){msgs=[{role:"user",content:prompt}];$("chat").classList.remove("hide");out.textContent="";var r=await ask(msgs,function(t){draw(t)});msgs.push({role:"assistant",content:r.text});draw();$("chatIn").classList.remove("hide")}
