@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sales Pitch Lab</title>
+<link rel="stylesheet" href="style.css"></head>
+<body><div class="wrap">
+<h1>Sales Pitch Lab</h1>
+<p class="sub">Eight AI sales agents. Pick a scenario, fill in the details, and run it.</p>
+<div class="card">
+<label for="offer" style="margin-top:0">About you and what you sell (optional, used in every tool)</label>
+<textarea id="offer" style="min-height:60px" placeholder="e.g. We sell a field-service scheduling platform to mid-size manufacturers…"></textarea>
+</div>
+<div class="nav" id="nav"></div>
+<div class="card" id="tool"></div>
+<div class="card hide" id="resCard"><div id="chat" class="chat hide"></div><div id="out" class="out"></div>
+<div class="row" id="resActions"></div>
+<div id="chatIn" class="hide"><label for="reply">Your answer</label><textarea id="reply" style="min-height:70px"></textarea>
+<div class="row"><button class="btn" id="send">Send</button><button class="btn ghost" id="endChat">End and give feedback</button></div></div>
+<div class="note">Answers come from Claude’s own knowledge and can’t browse the web. Verify company facts, quotes and sources before using them.</div></div>
+</div>
+<script src="app.js"></script></body></html>
